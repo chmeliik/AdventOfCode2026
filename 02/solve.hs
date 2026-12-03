@@ -1,5 +1,7 @@
 module Main (main) where
 
+import Data.List (sortOn)
+
 parseInput :: String -> [Int]
 parseInput = map colorToIndex . takeWhile (/= '\n')
   where
@@ -16,8 +18,22 @@ waypointDistance a b =
     0 -> 6 -- robot is at X, next instruction is X => robot has to do a full lap
     n -> n `mod` 6
 
+totalDistance :: [Int] -> Int
+totalDistance waypoints = sum $ zipWith waypointDistance (0 : waypoints) waypoints
+
+bestPossibleDistance :: [Int] -> Int
+bestPossibleDistance =
+  -- For optimal distance, same-color waypoints will always be grouped together.
+  -- All that matters is how we arrange the colors we actually have.
+  -- If we had all the colors, the optimal arrangement would be rvbgyo,
+  -- i.e. sorted in reverse order by their distance from 0.
+  -- Even if some colors are missing, the remaining ones will still be in that order.
+  totalDistance . sortOn (negate . waypointDistance 0)
+
 main :: IO ()
 main = do
   input <- parseInput <$> readFile "input.txt"
   -- part 1
-  print $ sum $ zipWith waypointDistance (0 : input) input
+  print $ totalDistance input
+  -- part 2
+  print $ bestPossibleDistance input

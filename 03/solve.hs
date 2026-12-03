@@ -66,3 +66,5 @@ main = do
   input <- parseInput <$> readFile "input.txt"
   -- part 1
   print $ countAllSquares (\(Vec (dx, dy)) -> dx == 0 || dy == 0) input
+  -- part 2
+  print $ countAllSquares (const True) input

@@ -40,3 +40,5 @@ main = do
   input <- parseInput <$> readFile "input.txt"
   -- part 1
   print $ sum $ map minInstructionsNeeded input
+  -- part 2
+  print $ minInstructionsNeeded (concat input)

@@ -1,11 +1,17 @@
 module Main (main) where
 
+import Control.Monad.State qualified as ST
 import Data.Char (isDigit)
 import Data.IntSet qualified as S
 import Data.List (foldl', foldl1')
 import Data.List.NonEmpty qualified as L
 
 type ButtonFunc = (Int -> Int)
+
+applyWithLimit :: ButtonFunc -> Int -> Int
+applyWithLimit f n =
+  let n' = f n
+   in if n' > 9999 then n else n'
 
 append :: Int -> Int -> Int
 append n a
@@ -55,8 +61,20 @@ reachableIn3Steps buttons = S.insert 0 $ reachableIn 3 0
       let reachableInN = map (reachableIn $ maxSteps - 1) (S.elems reachableIn1)
       foldl' S.union reachableIn1 reachableInN
 
+allReachableNumbers :: [ButtonFunc] -> S.IntSet
+allReachableNumbers buttons = ST.execState (search 0) (S.singleton 0)
+  where
+    search :: Int -> ST.State S.IntSet ()
+    search startNum = do
+      let reachableIn1 = S.fromList $ map (`applyWithLimit` startNum) buttons
+      new <- ST.gets (\seen -> reachableIn1 `S.difference` seen)
+      ST.modify (S.union new)
+      mapM_ search (S.elems new)
+
 main :: IO ()
 main = do
   input <- parseInput <$> readFile "input.txt"
   -- part 1
   print $ sum $ S.elems (reachableIn3Steps input)
+  -- part 2
+  print $ sum $ S.elems (allReachableNumbers input)

@@ -119,42 +119,39 @@ def paths_to_shelter(region: Region) -> list[list[Vec2]]:
     return [bfs(neighbors, is_done, robot_pos) for robot_pos in region.robots]
 
 
-class RobotState(NamedTuple):
-    pos: Vec2
-    path_to_shelter: tuple[Vec2, ...]
+def distance_in_broadcast_mode(region: Region) -> int:
+    shortest_paths = {pos: path for pos, path in zip(region.robots, paths_to_shelter(region))}
 
-    def maybe_move(self, terrain: Terrain, vec: Vec2) -> Self:
-        cls = type(self)
-        pos = maybe_move(terrain, self.pos, vec)
-        if pos == self.pos:
+    def move_and_record_shortest_path(pos: Vec2, vec: Vec2) -> Vec2:
+        new_pos = maybe_move(region.terrain, pos, vec)
+        if new_pos == pos:
             # Robot doesn't move
-            return self
-        elif self.path_to_shelter and pos == self.path_to_shelter[0]:
+            return pos
+
+        path = shortest_paths[pos]
+        if path and new_pos == path[0]:
             # Robot moves along its intended path
-            return cls(pos, self.path_to_shelter[1:])
+            shortest_paths[new_pos] = path[1:]
         else:
             # Robot moves off its intended path and will have to move back first
-            return cls(pos, (self.pos,) + self.path_to_shelter)
+            shortest_paths[new_pos] = [pos] + path
 
+        return new_pos
 
-def distance_in_broadcast_mode(region: Region) -> int:
-    def neighbors(all_robots: tuple[RobotState, ...]) -> list[tuple[RobotState, ...]]:
+    def neighbors(all_robots: tuple[Vec2, ...]) -> list[tuple[Vec2, ...]]:
         return [
-            tuple(state.maybe_move(region.terrain, vec) for state in all_robots)
+            tuple(move_and_record_shortest_path(pos, vec) for pos in all_robots)
             for vec in ALL_DIRECTIONS
         ]
 
-    def all_done(all_robots: tuple[RobotState, ...]) -> bool:
-        return all(region.terrain[x][y] == "S" for ((x, y), _) in all_robots)
+    def all_done(all_robots: tuple[Vec2, ...]) -> bool:
+        return all(region.terrain[x][y] == "S" for (x, y) in all_robots)
 
-    def heuristic(all_robots: tuple[RobotState, ...]) -> int:
+    def heuristic(all_robots: tuple[Vec2, ...]) -> int:
         # The shortest combined path is at least as long as the longest individual path
-        return max(len(path) for _, path in all_robots)
+        return max(len(shortest_paths[pos]) for pos in all_robots)
 
-    robot_states = tuple(
-        RobotState(pos, tuple(path)) for pos, path in zip(region.robots, paths_to_shelter(region))
-    )
-    dist = a_star(neighbors, all_done, heuristic, robot_states)
+    dist = a_star(neighbors, all_done, heuristic, tuple(region.robots))
     return dist
 
 
